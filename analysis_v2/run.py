@@ -18,7 +18,7 @@ def main():
     if a.public:
         if a.study or a.epochs or a.render:
             parser.error('--public cannot be combined with private data or rendering')
-        for script in ('public_models','validate','contrasts'):
+        for script in ('public_models','validate','check_cbt','contrasts'):
             run(f'scripts/{script}.py')
         return
     data=ROOT/'data'
@@ -33,9 +33,10 @@ def main():
                     run(f'scripts/ecg/{step}.py',work)
                 shutil.copyfile(Path(work)/'hrv_processed.csv',data/'hrv_processed.csv')
         run('scripts/prepare_inputs.py',args=[str(a.study.resolve())])
+        run('scripts/prepare_cbt.py')
     if a.epochs and a.epochs.resolve()!=data/'hrv_processed.csv':
         shutil.copyfile(a.epochs,data/'hrv_processed.csv')
-    for name in ('derived_bp','sensitivity','windows','contrasts','regional'):
+    for name in ('derived_bp','sensitivity','windows','contrasts','regional','cbt','check_cbt'):
         run(f'scripts/{name}.py')
     run('optional_bayesian/analysis.py')
     run('scripts/public_models.py',args=['--export'])
