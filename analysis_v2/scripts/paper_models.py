@@ -15,13 +15,17 @@ bp=pd.read_csv(R/'derived_bp_day_summaries.csv')
 allrows=pd.concat([day,gradient,q,bp],ignore_index=True)
 allrows=allrows[['signal','id','arm','test','response']].merge(env,on=['id','test'],validate='m:1')
 votes=pd.read_csv('data/questionnaire.csv')
-early=[]
+early=[];average=[];vote_pairs=[]
 for field in sorted(q.signal.unique()):
     v=votes.pivot(index=['Participant','Scenario'],columns='Time',values=field)
     assert len(v)==28 and v[['10:30:00','12:30:00','16:30:00']].notna().all().all()
     z=(v['16:30:00']-v['10:30:00']).rename('response').rename_axis(['id','test']).reset_index()
     z=z.merge(day[day.signal=='ankle'][['id','test','arm','temp_difference']],validate='1:1')
     early.append(z.assign(signal=field))
+    alt=z.copy()
+    mean_morning=(v['10:30:00']+v['12:30:00'])/2
+    alt['response']=(v['16:30:00']-mean_morning).reindex(pd.MultiIndex.from_frame(alt[['id','test']])).to_numpy()
+    average.append(alt.assign(signal=field))
 cbt=pd.read_csv(R/'cbt_pairs.csv').query("model=='full'").copy()
 data={}; rows=[]; sums=[]
 def calc(z,name,spec):
@@ -39,14 +43,15 @@ def calc(z,name,spec):
     other=x[:,[0,2,3]]
     a=x[:,1]-other@np.linalg.lstsq(other,x[:,1],rcond=None)[0]
     sums.append(dict(spec=spec,signal=name,n=len(z),xx=a@a,xy=a@y,hc3=np.sum((a*m.resid/(1-h))**2)))
+    if name.startswith('TQ') and spec!='shared':vote_pairs.append(z.assign(signal=name,spec=spec))
     if spec=='main':data[name]=z.assign(signal=name)
-for spec,df in [('main',allrows),('shared',allrows[allrows.id.isin(shared)]),('early',pd.concat(early))]:
+for spec,df in [('main',allrows),('shared',allrows[allrows.id.isin(shared)]),('early',pd.concat(early)),('average',pd.concat(average))]:
     for k,g in df.groupby('signal'):
         z=g.pivot(index=['id','arm'],columns='test',values='response').dropna().reset_index()
         t=g.pivot(index='id',columns='test',values='temp_difference')
         z['delta']=z.id.map(t.HS2-t.HS1)
         calc(z,k,spec)
-    if spec!='early':calc(cbt if spec=='main' else cbt[cbt.id.isin(shared)],'CBT',spec)
+    if spec in ['main','shared']:calc(cbt if spec=='main' else cbt[cbt.id.isin(shared)],'CBT',spec)
 r=pd.DataFrame(rows)
 for spec in r.spec.unique():
     for fam in [['ankle','neck','hr','lnrmssd','sbp','dbp'],['TQ1_scale','TQ2_scale','TQ3_scale'],['map_est','pp']]:
@@ -55,4 +60,5 @@ for spec in r.spec.unique():
 r.to_csv(R/'paper_models.csv',index=False)
 pd.DataFrame(sums).to_csv(R/'paper_sums.csv',index=False)
 pd.concat(data.values()).to_csv(R/'paper_private.csv',index=False)
-print(r.query("spec=='early'").round(4).to_string(index=False))
+pd.concat(vote_pairs).to_csv(R/'vote_pairs_private.csv',index=False)
+print(r.query("spec=='average'").round(4).to_string(index=False))

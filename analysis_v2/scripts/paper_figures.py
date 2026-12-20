@@ -75,17 +75,25 @@ def effect(k,arm):
     return within.loc[(k,arm),['adjusted_gz','low','high']].to_numpy()
 def bracket(ax,l,r,y):
     ax.plot([l,l,r,r],[y-.02,y,y,y-.02],lw=.95,transform=ax.get_xaxis_transform(),clip_on=False,color=ink)
-def paired(num,title,keys,key,sub):
+def paired(num,title,keys,key,sub,spec="main"):
  n=len(keys);fig,axes=plt.subplots(1,n,figsize=({1:7.8,2:11,3:14.5}[n],7.25),squeeze=False)
  fig.subplots_adjust(left={1:.13,2:.08,3:.06}[n],right=.983 if n>1 else .94,top=.55,bottom=.18,wspace=.265)
  head(fig,num,title,sub)
  for ax,k in zip(axes[0],keys):
     m=model.loc[k];d=data[data.signal==k];name,unit=labels[k]
+    thermal=k.startswith('TQ')
+    if thermal:
+        m=pd.read_csv("results/paper_models.csv").query('spec==@spec and signal==@k').iloc[0]
+        allvotes=pd.read_csv("results/vote_pairs_private.csv").query('signal==@k')
+        d=allvotes.query('spec==@spec')
     ax.text(.5,1.64,name,transform=ax.transAxes,ha='center',size=14,weight='bold')
     fmt='.3f' if k in ['lnrmssd','CBT'] else '.2f'
     pp=f'Holm p = {m.holm:.3f}' if np.isfinite(m.holm) else f'p = {m.p:.3f}'
-    ge,lo,hi=effect(k,'g')
-    ax.text(.5,1.39,f'Adjusted FR − AC   {m.beta:+{fmt}} {unit}   [{m.low:+{fmt}}, {m.high:+{fmt}}]\n{pp}     g = {ge:+.2f} [{lo:+.2f}, {hi:+.2f}]',transform=ax.transAxes,ha='center',size=10,linespacing=1.48)
+    detail=pp
+    if not thermal:
+        ge,lo,hi=effect(k,'g')
+        detail+=f'     g = {ge:+.2f} [{lo:+.2f}, {hi:+.2f}]'
+    ax.text(.5,1.39,f'Adjusted FR − AC   {m.beta:+{fmt}} {unit}   [{m.low:+{fmt}}, {m.high:+{fmt}}]\n{detail}',transform=ax.transAxes,ha='center',size=10,linespacing=1.48)
     bracket(ax,.5,3.35,1.34)
     ax.set_ylabel('Afternoon − morning ('+unit+')')
     ax.grid(axis='y',color=grid,lw=.6);ax.set_axisbelow(True);ax.axhline(0,color='#8792a2',lw=.85)
@@ -104,10 +112,22 @@ def paired(num,title,keys,key,sub):
             ax.scatter(np.repeat(xx[j],len(vals)),vals[:,j],color=c,marker='o' if j==0 else 's',s=24,linewidth=.4,edgecolor='white',zorder=3)
         ax.errorbar(xx,mu,yerr=ci,color=c,lw=2,elinewidth=1.45,capsize=4,marker='D',ms=6.5,mfc='white',mew=1.6,zorder=4)
         ax.text(xx.mean(),-.175,('FR' if i==0 else 'AC')+'   n = '+str(len(g)),ha='center',transform=ax.get_xaxis_transform(),weight='bold',color=c,size=11)
-        ge,lo,hi=effect(k,arm)
-        ax.text(xx.mean(),1.089,f'Adj. $g_z^*$ = {ge:+.2f}\n[{lo:+.2f}, {hi:+.2f}]',transform=ax.get_xaxis_transform(),ha='center',size=9.6,color=c,linespacing=1.4)
+        if thermal:
+            diff=vals[:,1]-vals[:,0]
+            est=diff.mean()
+            hw=t.ppf(.975,len(g)-1)*diff.std(ddof=1)/np.sqrt(len(g))
+            label=f'Observed change {est:+.2f}\n[{est-hw:+.2f}, {est+hw:+.2f}]'
+        else:
+            ge,lo,hi=effect(k,arm)
+            label=f'Adj. $g_z^*$ = {ge:+.2f}\n[{lo:+.2f}, {hi:+.2f}]'
+        ax.text(xx.mean(),1.089,label,transform=ax.get_xaxis_transform(),ha='center',size=9.6,color=c,linespacing=1.4)
         bracket(ax,*xx,1.046)
     ax.set_xticks([0,1,2.85,3.85],['PRE','POST']*2);ax.set_xlim(-.81,4.66)
+    if thermal:
+        for _,group in allvotes.groupby(['arm','spec']):
+            v=group[['HS1','HS2']].values
+            h=t.ppf(.975,len(v)-1)*v.std(0,ddof=1)/np.sqrt(len(v))
+            bounds.extend(np.r_[v.ravel(),v.mean(0)-h,v.mean(0)+h])
     span=np.ptp(bounds)
     l,u=(-.2,.8) if k=='CBT' else (min(bounds)-.09*span,max(bounds)+.09*span)
     assert l<=min(bounds) and u>=max(bounds)
@@ -121,7 +141,7 @@ def paired(num,title,keys,key,sub):
         y-=np.clip(np.mean(y-a),max(0,y[-1]-u+.024*(u-l)),y[0]-l-.024*(u-l))
         for pid,v,yy in zip(ids[idx],a,y):
             ax.annotate(pid,(x,v),xytext=(x+.31*side,yy),ha='right' if side<0 else 'left',va='center',fontsize=8.6,color=c,bbox=dict(facecolor='white',edgecolor='none',pad=.06),arrowprops=dict(arrowstyle='-',lw=.5,color=c,alpha=.55,shrinkB=3),zorder=3)
- fig.text(.5,.026,'Diamonds and bars show means and 95% CIs. Brackets show adjusted estimates with 95% CIs.',ha='center',size=9.5,color=muted)
+ fig.text(.5,.026,'Diamonds and bars show means and 95% CIs. Lower brackets show observed POST − PRE changes with paired 95% CIs.' if thermal else 'Diamonds and bars show means and 95% CIs. Brackets show adjusted estimates with 95% CIs.',ha='center',size=9.5,color=muted)
  save(fig,key)
 with PdfPages(F/'main_figures.pdf') as pdf:
  protocol()
@@ -231,6 +251,33 @@ def course(num,title,metrics,subtitle,relative=False):
         else:ax.set_xticks([0,45,90,135,180,225,270,315,360,405],['−180','−135','−90','−45','0','13:30','14:15','15:00','15:45','16:30'],size=8)
  fig.text(.5,.015,('Minutes from morning start   /   minutes from return after lunch' if relative else 'Minutes to lunch   /   afternoon clock time')+'    •    Bars show 95% CIs. Counts give contributors per interval.',ha='center',size=9,color=muted)
  save(fig,num)
+def probability_plot():
+ events=pd.read_csv('results/vote_events.csv')
+ names=['Sensation','Discomfort','Preference']
+ fig,axs=plt.subplots(1,3,figsize=(14,6.45),sharey=True)
+ fig.subplots_adjust(left=.115,right=.98,top=.75,bottom=.18,wspace=.13)
+ fig.text(.04,.91,'S7',size=17,color=violet,weight='bold')
+ fig.text(.09,.91,'Thermal votes   /   Estimated probabilities',weight='bold',size=19)
+ fig.text(.04,.84,'Dots show model predictions with approximate 95% intervals. Fractions give observed counts.',size=12)
+ for k,ax in enumerate(axs):
+  ax.set_title(['Warm or hot','Uncomfortable or worse','Would prefer cooler'][k],weight='bold',size=15,pad=14)
+  ax.set_xlim(-2,102);ax.set_xticks(np.arange(0,101,25),[f'{i}%' for i in range(0,101,25)])
+  ax.grid(axis='x',color='#dfe3ed',lw=.8);ax.set_ylim(-1.85,8.1)
+  for line in [.75,3.25,5.75]:ax.axhline(line,color='#dfe3ed',lw=.8)
+  for i in range(8):
+     arm='FR' if i>=4 else 'AC';visit='PRE' if i%4<2 else 'POST';time='12:30' if i%2==0 else '16:30'
+     r=events[(events.outcome==names[k])&(events.arm==arm)&(events.visit==visit)&(events.time==time)].iloc[0]
+     pr,lo,hi,count=r.pred,r.low,r.high,int(r.observed)
+     y=7.65-((i+4)%8//2)*2.5-(i%2)
+     c=colors[int(i<4)]
+     ax.plot([lo*100,hi*100],[y,y],lw=1.6,color=c)
+     ax.plot(pr*100,y,marker='o' if i%2==0 else 's',mfc=c if i%2 else 'white',color=c,mew=1.5,ms=7)
+     ax.text(np.clip(pr*100,15,85),y-.33,f'{pr:.0%}   ({count}/{int(r.n)})',ha='center',va='center',color=c,size=10)
+     if k==0:ax.text(-6,y,arm+'   '+visit+'    '+time,ha='right',va='center',color=c,size=10)
+  ax.set_yticks([])
+ fig.text(.04,.055,'Predictions average over participant differences and use the pooled temperature for each visit and time. The three thresholds summarize the full ordinal models.',size=10.6,color='#465670')
+ save(fig,'S7')
+
 with PdfPages(F/'supplement_figures.pdf') as pdf:
  room=[]
  for date,group in s.groupby('date'):
@@ -283,3 +330,5 @@ with PdfPages(F/'supplement_figures.pdf') as pdf:
  course('S4','Core body temperature',[('CBT','CBT (°C)')],'Dashed circles show PRE, solid squares show POST. The CBT analysis uses all valid minutes, including those outside the violet bands.')
  course('S4b','Core temperature change',[('CBT','$\\Delta$ CBT (°C)')],'Reference = first 30 minutes of each session. Dashed circles show PRE, solid squares show POST. Each interval uses paired visits.',True)
  paired('S5','Blood pressure',['sbp','dbp','map_est'],'S5','Final 90 minutes of each session   /   Estimated mean arterial pressure uses systolic and diastolic measurements.')
+ paired('S6','Thermal perception   /   Two morning votes',['TQ1_scale','TQ2_scale','TQ3_scale'],'S6','16:30 minus the mean of 10:30 and 12:30 at each visit   /   Same 90-minute temperature adjustment',spec='average')
+ probability_plot()

@@ -36,7 +36,7 @@ def main():
         run('scripts/prepare_cbt.py')
     if a.epochs and a.epochs.resolve()!=data/'hrv_processed.csv':
         shutil.copyfile(a.epochs,data/'hrv_processed.csv')
-    for name in ('derived_bp','cbt','check_cbt','paper_models','paper_check','paper_figures'):
+    for name in ('derived_bp','cbt','check_cbt','paper_models','vote_ordinal','paper_check','paper_figures'):
         run(f'scripts/{name}.py')
     if a.render:
         os.environ['PAPER_READY']='1'
