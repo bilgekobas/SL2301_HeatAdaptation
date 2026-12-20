@@ -174,7 +174,7 @@ for r in s.itertuples():
         tag=dict(id=r.id,arm='AC' if r.condition=='CC' else 'FR',visit='PRE' if r.scenario=='HS1' else 'POST',signal=sig)
         for period,l,u in [('AM',start,ls),('PM',le,end)]:
             z=v[(v.index>=l)&(v.index+L<=u)]
-            if sig not in ('CBT','top'):
+            if sig!='top':
                 def block(i,length):
                     w=z[(z.index>=l+i)&(z.index+L<=l+i+length)]
                     return w.mean() if len(w)*L>=length/2 else np.nan
@@ -281,4 +281,5 @@ with PdfPages(F/'supplement_figures.pdf') as pdf:
  course('S3','Cardiac responses',[('HR','Heart rate (bpm)'),('lnRMSSD','lnRMSSD (ln(ms))')],note)
  course('S3b','Cardiac response change',[('HR','$\\Delta$ HR (bpm)'),('lnRMSSD','$\\Delta$ lnRMSSD')],'Reference = first 30 minutes of each session. Dashed circles show PRE, solid squares show POST. Each interval uses paired visits.',True)
  course('S4','Core body temperature',[('CBT','CBT (°C)')],'Dashed circles show PRE, solid squares show POST. The CBT analysis uses all valid minutes, including those outside the violet bands.')
+ course('S4b','Core temperature change',[('CBT','$\\Delta$ CBT (°C)')],'Reference = first 30 minutes of each session. Dashed circles show PRE, solid squares show POST. Each interval uses paired visits.',True)
  paired('S5','Blood pressure',['sbp','dbp','map_est'],'S5','Final 90 minutes of each session   /   Estimated mean arterial pressure uses systolic and diastolic measurements.')
