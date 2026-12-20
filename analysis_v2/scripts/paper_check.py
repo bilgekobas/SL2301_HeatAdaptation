@@ -32,3 +32,23 @@ for row in e.itertuples():
     assert subset.observed_count.sum()==row.observed
     np.testing.assert_allclose(subset.probability.sum(),row.pred,atol=2e-5)
 print('Verified ordinal summaries and 24 displayed probabilities.')
+
+c=pd.read_csv('results/perception_comparison.csv')
+d=pd.read_csv('results/perception_paired_differences.csv').set_index('measure')
+assert len(c)==12 and len(d)==6
+np.testing.assert_allclose(c.holm12,multipletests(c.p_perm,method='holm')[1])
+assert (c.valid_draws.between(1,20000)).all()
+assert (c.low.between(-1,1)&c.high.between(-1,1)&(c.low<=c.high)).all()
+z=c.pivot(index='measure',columns='vote',values='rho').loc[d.index]
+np.testing.assert_allclose(z.Sensation-z.Discomfort,d.sensation_minus_discomfort)
+for vote,field in [('Sensation','TQ1_scale'),('Discomfort','TQ2_scale')]:
+    a=pd.read_csv('results/'+vote.lower()+'_associations.csv')
+    r=pd.read_csv('results/'+vote.lower()+'_reference_checks.csv')
+    assert len(a)==19 and len(r)==15
+    for row in c[c.vote==vote].itertuples():
+        y=field+('_pm' if row.measure=='ankle_pm' else '')
+        item=a[(a.x==row.measure)&(a.y==y)].squeeze()
+        np.testing.assert_allclose([row.rho,row.p_perm,row.n],[item.arm_partial,item.p_perm,item.n])
+        if row.measure!='ankle_pm':
+            np.testing.assert_allclose(row.rho,r[(r.signal==row.measure)&(r.reference=='main')].arm_partial)
+print('Verified Figure 6, paired differences, reference checks and Holm correction.')

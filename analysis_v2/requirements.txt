@@ -6,3 +6,4 @@ matplotlib==3.11.2
 openpyxl==3.1.5
 nbformat==5.11.1
 tzdata
+pypdf==6.21.4
