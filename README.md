@@ -4,6 +4,10 @@ Repository for the Heat Acclimation office-intervention study investigating phys
 
 ---
 
+## AC vs FR revision
+
+The [version 2 analysis](analysis_v2/README.md) includes the ECG rebuild, 90-minute temperature-adjusted ANCOVA, sensitivity analyses and aggregate results. The earlier mixed-model workflow is preserved below. Participant-level revision inputs and raw ECG remain private.
+
 # Project summary
 
 This repository contains processed datasets, preprocessing scripts, analysis pipelines, figures, and documentation associated with the Heat Acclimation study conducted at the TUM SenseLab.
