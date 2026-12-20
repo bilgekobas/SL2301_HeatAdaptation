@@ -1,0 +1,11 @@
+sample,pre,post,FR,AC
+ECG,5,22,1,0
+ECG,5,23,1,1
+ECG,6,22,4,2
+ECG,6,23,1,0
+ECG,7,23,0,3
+Other,5,22,1,0
+Other,5,23,1,1
+Other,6,22,4,2
+Other,6,23,2,0
+Other,7,23,0,3
