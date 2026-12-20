@@ -13,12 +13,12 @@ def main():
     parser.add_argument('--study', type=Path, help='Original 01 Data directory')
     parser.add_argument('--epochs',type=Path,help='Reuse a validated v2 epoch CSV instead of reprocessing Shimmer exports')
     parser.add_argument('--render',action='store_true',help='Render private Quarto sources if available')
-    parser.add_argument('--public',action='store_true',help='Recalculate aggregate contrasts and the ECG figure from a fork')
+    parser.add_argument('--public',action='store_true',help='Check the manuscript results using aggregate sums')
     a=parser.parse_args()
     if a.public:
         if a.study or a.epochs or a.render:
             parser.error('--public cannot be combined with private data or rendering')
-        for script in ('public_models','validate','check_cbt','contrasts'):
+        for script in ('paper_check','check_cbt'):
             run(f'scripts/{script}.py')
         return
     data=ROOT/'data'
@@ -36,12 +36,10 @@ def main():
         run('scripts/prepare_cbt.py')
     if a.epochs and a.epochs.resolve()!=data/'hrv_processed.csv':
         shutil.copyfile(a.epochs,data/'hrv_processed.csv')
-    for name in ('derived_bp','sensitivity','windows','contrasts','regional','cbt','check_cbt'):
+    for name in ('derived_bp','cbt','check_cbt','paper_models','paper_check','paper_figures'):
         run(f'scripts/{name}.py')
-    run('optional_bayesian/analysis.py')
-    run('scripts/public_models.py',args=['--export'])
-    run('scripts/validate.py')
     if a.render:
+        os.environ['PAPER_READY']='1'
         run('scripts/render_without_kernel.py')
 if __name__=='__main__':
     main()
