@@ -24,7 +24,7 @@ def extract(f):
   x=pd.read_csv(f,sep='\t',skiprows=3,header=None,usecols=idx,dtype={i:np.float32 for i in idx[1:]})
   np.savez(dest,t=x[idx[0]].values,x=x[idx[1:]].values.T)
   print(f.parent.name,f.name,len(x),round(time.time()-t),flush=True)
- except Exception: traceback.print_exc()
+ except Exception: raise
 if __name__=='__main__':
  cache.mkdir(exist_ok=True)
  m=meta()

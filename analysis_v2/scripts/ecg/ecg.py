@@ -1,6 +1,4 @@
 from extract import *
-import sys,zipfile
-sys.path.insert(0,'.deps')
 from scipy import signal,ndimage
 from scipy.integrate import trapezoid
 out=Path('results')

@@ -1,0 +1,12 @@
+/data/
+/figures/
+/results/*
+/optional_bayesian/prepost_top_adjusted/
+/optional_bayesian/bayesian_ancova/*
+/.venv/
+__pycache__/
+*.ipynb
+*.docx
+*.html
+*.npz
+*.log

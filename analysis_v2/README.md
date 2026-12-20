@@ -18,33 +18,40 @@ Results include 60/90/120-minute epochs, alternative temperature terms, coverage
 
 ## Reproduction and data access
 
-The public release contains code and aggregate outputs only. The local project also holds pseudonymized inputs, figures with participant labels and manuscript files. Historical repository tables are not substitutes for the updated ECG data. Use a private working copy with authorized data. Do not commit generated participant files or credentials.
+Use Python 3.12. Run the following in the fork from the repository root, with an activated virtual environment. The packages in requirements.txt match the analysis environment.
 
-Use Python 3.12 with numpy, pandas, scipy, matplotlib, statsmodels and openpyxl. From the project root, provide data/sessions.csv, skin_processed.csv, bp_readings.csv, climate_sensor_windows.csv, questionnaire.csv and hrv_processed.csv under data, plus Oswald_400Regular.ttf and Oswald_700Bold.ttf under assets. See the input column list in INPUTS.md. Run in this order.
+```bash
+cd analysis_v2
+python -m pip install -r requirements.txt
+python run.py --public
+```
 
-1. python scripts/reproduce.py
-2. python scripts/sensitivity.py
-3. python scripts/windows.py
-4. python scripts/contrasts.py
-5. python optional_bayesian/analysis.py
-6. python scripts/derived_bp.py
-7. python scripts/testing_days.py
+This route uses only committed aggregates. It recalculates the adjusted FR minus AC contrasts and HC3 intervals for 12 endpoints from partial-regression sums, recalculates the three Holm families, checks the published estimates and redraws the ECG sensitivity figure. The adjusted gradient is exploratory with no multiplicity test. For each outcome a is the residual of regressing the FR indicator on intercept, PRE response and temperature change. The coefficient is sum(a*y)/sum(a²). The HC3 standard error is sqrt(sum((a*residual/(1-leverage))²))/sum(a²), using residuals and leverage from the full model. Intervals use n−4 degrees of freedom. This checks aggregate arithmetic. It cannot verify artifact screening, participant selection, bootstrap resampling or raw inputs.
 
-The second script checks the primary estimates and intervals independently using statsmodels and rebuilds the Bayesian inputs. The third reuses the manuscript model and figure routines. The sixth recalculates exploratory MAP and pulse pressure separately. No Internet connection is required once inputs and dependencies are available.
+### Full workflow with authorized data
 
-## Optional ECG rebuild
+```bash
+python run.py --study "/path/to/01 Data"
+```
 
-Set PHYSIO_ROOT to the study physiology directory. Run extract.py, ecg.py, merge_windows.py and screen.py from scripts/ecg in that order, using absolute script paths from a fresh private working directory. Inputs include the pseudonymous Sessions_PartMeta worksheet, date/device Shimmer calibrated SD exports and existing movement flags in 03_ProcessedData/02_AllHRV_withSed.csv. The old cardiac values are used only for comparison. Copy the resulting hrv_processed.csv into the private data directory. Inspect extraction errors and coverage before analysis.
+Allow several GB of temporary space for 28 Shimmer sessions. An alternative for a validated v2 ECG file is:
+
+```bash
+python run.py --study "/path/to/01 Data" --epochs "/path/to/hrv_processed.csv"
+```
+
+With the complete prepared data folder already present, run **python run.py**. Paths are relative to analysis_v2. Quarto CLI and the two private manuscript sources are needed only for **--render**. To reproduce the numerical tables separately use **quarto render Tables.qmd --to docx** with a Jupyter Python kernel after a full run. Font files in assets are optional. Matplotlib falls back to DejaVu Sans. Use the licensed Oswald 400 and 700 files from the private package to match manuscript typography.
+
+This directory contains no raw participant data. Legacy processed HRV and climate tables elsewhere in the repository cannot replace the new ECG epochs or original sensor files. See [INPUTS.md](INPUTS.md) for the study archive layout. The full route starts with calibrated ECG and original climate logs, session metadata, and the archived BP, questionnaire, skin and sedentary-flag files. It does not reconstruct the upstream skin validity or historical sedentary flags from unflagged data. Generated files may contain participant identifiers. Keep the work directory private and inspect changes before any commit.
+
+### Execution order
+
+1. scripts/ecg/extract.py, ecg.py, merge_windows.py and screen.py build epochs in a fresh temporary folder. The runner sets PHYSIO_ROOT.
+2. scripts/prepare_inputs.py aligns the other sources to the paired cohort and reads room channels by name. For AC the raw column before rh is airout. The previously merged AC rh column was shifted. Ten weekday means between 8 and 21 June receive equal weight. These summaries characterize room conditions, not personal dose.
+3. scripts/derived_bp.py runs reproduce.py and then calculates MAP and pulse pressure. sensitivity.py verifies main coefficients and builds the window and Bayesian inputs. windows.py and contrasts.py draw sensitivity figures.
+4. scripts/regional.py pairs valid ankle and neck minutes before subtraction, fits the gradient, and summarizes room conditions and raw thermal votes. The exploratory FR minus AC gradient was −0.37 °C (95% CI −0.88 to +0.14). The six-outcome Holm family is unchanged.
+5. optional_bayesian/analysis.py runs the separate prior checks. scripts/public_models.py exports aggregate sums and verifies interval arithmetic. scripts/validate.py checks estimates, independent HC3 agreement, Holm adjustments, exposure and vote summaries.
+
+## ECG details
 
 The detector filters three leads at 7–25 Hz and refines local peaks. Intervals outside 300–1500 ms, more than 20% from the local 11-beat median or spanning sample gaps over 25 ms are excluded. Epochs require 95% retained RR duration, 99–100.1% sample coverage, peak-to-noise ratio ≥6 and 40–200 bpm. HR uses mean retained RR and RMSSD uses only adjacent retained intervals. This is automated screening without manual beat adjudication. The combined movement filter uses the previous sedentary flag and acceleration magnitude SD ≤0.5 m/s². When acceleration is unavailable, two adjacent 15-second median HR estimates must both deviate by ≥15 bpm in the same direction from the preceding minute to flag a possible movement episode. Overlapping epochs are excluded. This proxy can remove real physiological variation and miss movement. The screen.py diagnostic target flag describes an earlier fixed-hour check. The manuscript selects its own session-relative epochs.
-
-
-## Testing dates
-
-The final script checks the 11 original FR minus AC coefficients and HC3 intervals against the existing result tables. It uses the paired sample for each outcome. The six physiological contrasts retain the 90-minute specification. The other five are exploratory derived blood pressures and thermal scores (16:30 minus 12:30). No additional hypothesis tests were run.
-
-- [Date sensitivity](results/testing_days.csv) gives the original model (full), additive categorical PRE and POST dates replacing temperature change (dates), and five original-model refits omitting all pairs attending the indicated June date. Each fit retains arm and the PRE response. Date indicators span the temperature term. Intervals use participant HC3 and residual t degrees of freedom, with blanks at unit leverage. These intervals cannot account for shared-day dependence.
-- [Schedule](results/testing_day_counts.csv) gives counts by PRE and POST day of June. Only two of five observed pairs contain both arms. All three people tested on 7 June were in AC and returned on 23 June.
-- [Descriptive task ratings](results/testing_days_descriptive.csv) gives FR minus AC mean changes from PRE to POST in the afternoon minus morning scores for five ancillary items. These are unadjusted descriptive checks. Verify performance coding before interpretation.
-
-The ankle contrast stayed negative across omissions (−0.466 to −0.045 °C). Replacing temperature change with dates moved it from −0.325 to −0.165 °C, HR from −2.50 to +0.18 bpm and lnRMSSD from +0.138 to +0.022 ln(ms). All eleven date-model intervals included zero. Omissions change the sample as well as the conditions. Omitting 23 June caused unit leverage for every endpoint. Omitting 22 June left just six ECG participants and highly unstable intervals. Interpret these as influence checks.

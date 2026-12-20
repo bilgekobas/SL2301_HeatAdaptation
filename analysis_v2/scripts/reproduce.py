@@ -136,8 +136,9 @@ within_result.to_csv(RESULTS/'adjusted_within_arm_effects.csv',index=False)
 # Original-submission visual style: FR black, AC violet; PRE circle, POST square.
 from matplotlib import font_manager
 for font in ['Oswald_400Regular.ttf','Oswald_700Bold.ttf']:
-    font_manager.fontManager.addfont(str(ROOT/'assets'/font))
-plt.rcParams.update({'font.family':'Oswald','font.size':12,'axes.labelsize':12,'axes.titlesize':14,
+    if (ROOT/'assets'/font).is_file():
+        font_manager.fontManager.addfont(str(ROOT/'assets'/font))
+plt.rcParams.update({'font.family':'Oswald' if (ROOT/'assets/Oswald_400Regular.ttf').is_file() else 'DejaVu Sans','font.size':12,'axes.labelsize':12,'axes.titlesize':14,
                      'xtick.labelsize':10,'ytick.labelsize':10,'axes.linewidth':1.1,'svg.fonttype':'none'})
 STYLE_COLORS={'FR':'#333333','CC':'#635bff'}
 

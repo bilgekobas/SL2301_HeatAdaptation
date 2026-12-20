@@ -28,3 +28,28 @@ id, date, scenario, condition, session_start, session_end, lunch_start, lunch_en
 
 part_id, date, time, skin_temp_neck, skin_temp_ankle, is_ok_consecutive_neck, is_ok_consecutive_ankle, condition, scenario, is_ok_not_break
 
+
+## room_monitoring.csv
+
+arm, interval, n, tdb, tg, rh, proxy
+
+## Original study layout for --study
+
+Paths below are relative to the supplied directory. The private source workbook must retain the Sessions_PartMeta and Participants Meta sheets. Clock times are Europe/Berlin local time.
+
+```text
+01 Climate/
+  00_SensorData.csv
+  00_CC_sensor_box.csv
+  00_FR_sensor_box.csv
+02 Physio/
+  00_Participants_Sessions_Meta_Pseud.xlsx
+  02_SessionData/*/ECG/*/*Calibrated_SD.csv
+  03_ProcessedData/
+    00_BPData.csv
+    00_ThermalComfortFeedback.csv
+    01_AllSkinTemp_flagged.csv
+    02_AllHRV_withSed.csv
+```
+
+Use the processed physiology copy of the vote file, whose observed codes match the study analysis. The top-level copy differs on three sensation entries. The workbook-derived participant_summary.csv is a descriptive cross-check. It is not required for fitting. The label file supports the supplementary code audit.
