@@ -63,6 +63,13 @@ res=pd.DataFrame(estimates).set_index('model')
 res[['FR','AC','beta','low','high','p','max_leverage']].to_csv(out/'cbt_models.csv')
 res.loc[['full']].to_csv(out/'cbt_full_summary.csv')
 pd.DataFrame(sums).to_csv(out/'cbt_sums.csv',index=False)
+# Describe the observed slopes separately from the adjusted POST contrast.
+full=pairs['full']
+pre_only=sm.OLS(full.HS2,sm.add_constant(full[['fr','HS1']])).fit(cov_type='HC3',use_t=True)
+means=full.groupby('arm')[['HS1','HS2']].mean()
+gap=means.loc['FR']-means.loc['CC']
+pd.DataFrame([dict(pre_gap=gap.HS1,post_gap=gap.HS2,raw_change_difference=gap.HS2-gap.HS1,
+    pre_only=pre_only.params.fr,pre_and_temperature=res.at['full','beta'])]).to_csv(out/'cbt_interpretation.csv',index=False)
 print(res.round(4).to_string())
 import matplotlib.pyplot as plt
 from matplotlib import font_manager

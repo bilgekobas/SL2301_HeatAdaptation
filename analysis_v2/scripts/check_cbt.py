@@ -15,3 +15,14 @@ np.testing.assert_allclose(calc,ref[calc.columns],rtol=0,atol=1e-8)
 np.testing.assert_allclose(beta,[.03756570,.05925373,.12023597,.08589990,.04709945],atol=1e-7)
 print('Within-day CBT differences, adjusted FR minus AC (degrees C)')
 print(calc.round(4).to_string())
+
+# Check the distinction between observed changes and the adjusted POST effect.
+comparison=pd.read_csv('results/cbt_interpretation.csv').iloc[0]
+full=pd.read_csv('results/cbt_full_summary.csv').iloc[0]
+pre=full.FR_HS1-full.AC_HS1
+post=full.FR_HS2-full.AC_HS2
+np.testing.assert_allclose(comparison[['pre_gap','post_gap','raw_change_difference','pre_and_temperature']],
+    [pre,post,post-pre,beta['full']],atol=1e-8)
+assert abs(comparison.pre_only-.03849533)<1e-7
+print('Full-session CBT, FR minus AC (degrees C)')
+print(comparison.round(5).to_string())
